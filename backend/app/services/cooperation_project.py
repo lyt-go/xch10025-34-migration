@@ -4,6 +4,7 @@ from __future__ import annotations
 from typing import Any
 
 from app.services.base import BaseModuleService
+from app.services.cooperation_delivery import delivery_service
 from app.store import store
 
 
@@ -36,18 +37,54 @@ class CooperationProjectService(BaseModuleService):
                 return None, "请先填写参与人员"
 
         if action == "结题归档":
-            # 检查是否有研究成果产出
-            research_rows = store.rows("research_output")
-            has_output = any(r for r in research_rows
-                             if manager in str(r.get("登记人", ""))
-                             or any(p in str(r.get("作者团队", "")) for p in manager.split("/")))
-            if not has_output:
-                return None, f"项目「{project_name}」暂无研究成果产出，无法结题归档。请先登记研究成果"
+            key = self._delivery_project_key(entry_id, project_name)
+            if delivery_service.mode() == "legacy":
+                return self._legacy_conclusion(entry_id, entry)
+            if key is None:
+                # 非合作交付试点项目仍按原有成果产出检查
+                research_rows = store.rows("research_output")
+                has_output = any(r for r in research_rows
+                                 if manager in str(r.get("登记人", ""))
+                                 or any(p in str(r.get("作者团队", "")) for p in manager.split("/")))
+                if not has_output:
+                    return None, f"项目「{project_name}」暂无研究成果产出，无法结题归档。请先登记研究成果"
+            else:
+                ok, message, _snapshot = delivery_service.conclude(key)
+                if not ok:
+                    return None, message
+                entry["status"] = target
+                entry["pending"] = False
+                entry["abnormal"] = False
+                entry["结题依据"] = message
+                return entry, message
 
         entry["status"] = target
         entry["pending"] = target not in ("已结题", "进行中")
         entry["abnormal"] = False
         return entry, f"{self.ENTITY}已{action}"
+
+    @staticmethod
+    def _delivery_project_key(entry_id: int, project_name: str) -> str | None:
+        state = delivery_service.snapshot()
+        for project in state["projects"]:
+            if project["project_id"] == entry_id or project["name"] == project_name:
+                return project["key"]
+        return None
+
+    def _legacy_conclusion(self, entry_id: int, entry: dict[str, Any]):
+        """旧入口只保留原结题申请文本，不把它当成已核实结论。"""
+        state = delivery_service.snapshot()
+        key = self._delivery_project_key(entry_id, str(entry.get("项目名称", "")))
+        legacy = next(
+            (c for c in state["legacy_conclusions"] if c["project_key"] == key), None
+        ) if key else None
+        if legacy:
+            return None, (
+                f"项目「{entry.get('项目名称')}」仍处于旧项目登记入口："
+                f"原结题申请「{legacy['original_text']}」按原文本保留可查；"
+                "请先完成可核实成果引用切换再正式结题"
+            )
+        return None, "当前处于旧项目登记入口，暂不能正式结题归档。请先完成成果引用迁移"
 
     def _create_entry(self, values: dict[str, Any]) -> tuple[dict[str, Any] | None, list[str]]:
         missing = [f for f in self.REQUIRED_FIELDS if not str(values.get(f, "")).strip()]

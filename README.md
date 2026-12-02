@@ -66,6 +66,10 @@ npm run dev
 | 装备管理 | `equipment_mgmt` | 装备档案 | 装备名称、装备类型、购入日期 |
 | 公众宣教 | `public_education` | 宣教资料 | 资料名称、宣教主题、目标受众 |
 | 合作项目 | `cooperation_project` | 项目档案 | 项目名称、合作机构、项目周期 |
+
+合作项目结题交付的迁移、切换/回退、纸质交付件与复制件、结题依据快照由
+`app/services/cooperation_delivery.py` 提供，接口前缀 `/api/cooperation-delivery`，
+前端入口为“结题交付”工作台（`frontend/src/views/DeliveryWorkbench.vue`）。
 | 数据分析 | `data_analysis` | 分析记录 | 分析主题、数据来源、分析方法 |
 | 年度总结 | `annual_summary` | 总结报告 | 报告年份、覆盖物种、主要发现 |
 

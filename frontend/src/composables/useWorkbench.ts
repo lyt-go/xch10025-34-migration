@@ -77,6 +77,7 @@ const linkMap: Record<string, { module: string; label: string }[]> = {
   cooperation_project: [
     { module: 'research_output', label: '研究成果' },
     { module: 'annual_summary', label: '年度总结' },
+    { module: 'cooperation-delivery', label: '结题交付' },
   ],
   data_analysis: [
     { module: 'behavior_observe', label: '行为观测' },
